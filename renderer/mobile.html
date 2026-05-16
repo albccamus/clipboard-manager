@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Clipboard Sync</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fff;--text:#1a1a1a;--sec:#999;--border:#e8e8e8;--hover:#f5f5f5}
+body{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;max-width:480px;margin:0 auto;padding:20px 16px;min-height:100vh}
+h1{font-size:20px;font-weight:600;margin-bottom:4px;letter-spacing:-0.3px}
+.status{font-size:12px;color:var(--sec);margin-bottom:20px;display:flex;align-items:center;gap:6px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#ccc;flex-shrink:0}
+.status-dot.on{background:#4caf50}
+.send-area{display:flex;gap:8px;margin-bottom:20px}
+.send-area input{flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:15px;outline:none;font-family:inherit}
+.send-area input:focus{border-color:#b0b0b0}
+.send-area button{padding:10px 18px;background:var(--text);color:var(--bg);border:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.send-area button:active{opacity:0.8}
+.image-btn{padding:10px 14px;background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.divider{font-size:11px;color:var(--sec);text-transform:uppercase;letter-spacing:1px;margin:16px 0 10px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;transition:background 0.1s}
+.item:hover{background:var(--hover)}
+.item:active{background:#eee}
+.thumb{width:44px;height:44px;border-radius:6px;object-fit:cover;border:1px solid var(--border);flex-shrink:0}
+.badge{width:44px;height:44px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--sec);background:#f7f7f7;border:1px solid var(--border);flex-shrink:0}
+.body{flex:1;min-width:0}
+.preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.time{font-size:11px;color:var(--sec);margin-top:1px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity 0.2s;pointer-events:none}
+.toast.show{opacity:1}
+.empty{text-align:center;color:var(--sec);padding:40px 0;font-size:14px}
+</style>
+</head>
+<body>
+<h1>Clipboard Sync</h1>
+<div class="status">
+  <span class="status-dot" id="dot"></span>
+  <span id="status-text">Connecting...</span>
+</div>
+
+<div class="send-area">
+  <input type="text" id="text-input" placeholder="Send text to PC..." autofocus>
+  <button id="btn-send" onclick="sendText()">Send</button>
+</div>
+<div class="send-area">
+  <input type="file" accept="image/*" id="image-input" style="display:none">
+  <button class="image-btn" onclick="document.getElementById('image-input').click()">Send Image</button>
+</div>
+
+<div class="divider">Recent</div>
+<div id="items"><div class="empty">Nothing yet</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const wsUrl = `ws://${location.hostname}:9527`;
+let socket;
+let items = [];
+let toastTimer;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function connect() {
+  socket = new WebSocket(wsUrl);
+  socket.onopen = () => {
+    document.getElementById('dot').classList.add('on');
+    document.getElementById('status-text').textContent = 'Connected';
+  };
+  socket.onclose = () => {
+    document.getElementById('dot').classList.remove('on');
+    document.getElementById('status-text').textContent = 'Disconnected — retrying...';
+    setTimeout(connect, 3000);
+  };
+  socket.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'sync-all') {
+        items = msg.history || [];
+        render();
+      } else if (msg.type === 'new-item') {
+        const exists = items.find(i => i.id === msg.item.id);
+        if (!exists) {
+          items.unshift(msg.item);
+          render();
+        }
+      } else if (msg.type === 'image-data') {
+        const item = items.find(i => i.id === msg.id);
+        if (item) {
+          item.imageBase64 = msg.content;
+          render();
+        }
+      }
+    } catch {}
+  };
+}
+
+function sendText() {
+  const input = document.getElementById('text-input');
+  const text = input.value.trim();
+  if (!text || !socket || socket.readyState !== 1) return;
+  socket.send(JSON.stringify({ type: 'send-text', content: text }));
+  input.value = '';
+  showToast('Sent to PC');
+}
+
+function sendImage(base64) {
+  if (!socket || socket.readyState !== 1) return;
+  socket.send(JSON.stringify({ type: 'send-image', content: base64 }));
+  showToast('Image sent to PC');
+}
+
+function copyItem(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  if (item.type === 'text') {
+    navigator.clipboard.writeText(item.content).then(() => showToast('Copied')).catch(() => showToast('Copy failed'));
+  } else {
+    if (item.imageBase64) {
+      // Copy image to clipboard via canvas
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        canvas.toBlob(blob => {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+            .then(() => showToast('Image copied'))
+            .catch(() => showToast('Copy failed'));
+        });
+      };
+      img.src = 'data:image/png;base64,' + item.imageBase64;
+    } else if (socket && socket.readyState === 1) {
+      socket.send(JSON.stringify({ type: 'request-image', id }));
+    }
+  }
+}
+
+function render() {
+  const container = document.getElementById('items');
+  if (items.length === 0) {
+    container.innerHTML = '<div class="empty">Nothing yet</div>';
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const preview = item.type === 'text'
+      ? (item.content.length > 80 ? item.content.slice(0, 80) + '...' : item.content)
+      : `<img class="thumb" src="${item.imageBase64 ? 'data:image/png;base64,' + item.imageBase64 : ''}" alt="img">`;
+    const body = item.type === 'text' ? (item.content.length > 100 ? item.content.slice(0, 100) + '...' : item.content) : 'Image';
+    const time = new Date(item.timestamp);
+    const ts = `${time.getMonth()+1}/${time.getDate()} ${String(time.getHours()).padStart(2,'0')}:${String(time.getMinutes()).padStart(2,'0')}`;
+    return `<div class="item" onclick="copyItem('${item.id}')">
+      ${item.type === 'text' ? '<div class="badge">T</div>' : (item.imageBase64 ? `<img class="thumb" src="data:image/png;base64,${item.imageBase64}" alt="img">` : '<div class="badge">IMG</div>')}
+      <div class="body"><div class="preview">${body}</div><div class="time">${ts}</div></div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('text-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendText();
+});
+
+document.getElementById('image-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => sendImage(reader.result.replace(/^data:image\/\w+;base64,/, ''));
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+connect();
+</script>
+</body>
+</html>

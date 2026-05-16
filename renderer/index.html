@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' clipboard: data:; script-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Clipboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Title bar -->
+    <div class="titlebar">
+      <div class="titlebar-tabs">
+        <button class="tab-btn active" data-tab="history">History <span class="badge" id="badge-history">0</span></button>
+        <button class="tab-btn" data-tab="favorites">Favorites <span class="badge" id="badge-fav">0</span></button>
+        <button class="tab-btn" data-tab="todos">Todos <span class="badge" id="badge-todos">0</span></button>
+      </div>
+      <div class="titlebar-controls">
+        <div class="settings-wrap">
+          <button class="titlebar-btn" id="btn-settings" title="Settings">&#9881;</button>
+          <div class="settings-menu" id="settings-menu">
+            <button class="settings-item" id="settings-dark">
+              <span>Dark mode</span>
+              <span class="settings-toggle" id="toggle-dark"></span>
+            </button>
+            <button class="settings-item" id="settings-aot">
+              <span>Always on top</span>
+              <span class="settings-toggle" id="toggle-aot"></span>
+            </button>
+            <div class="settings-sep"></div>
+            <button class="settings-item" id="settings-export">Export backup</button>
+            <button class="settings-item" id="settings-import">Import backup</button>
+          </div>
+        </div>
+        <button class="titlebar-close" id="btn-close" title="Close to tray">&times;</button>
+      </div>
+    </div>
+
+    <!-- History / Favorites panel -->
+    <div class="panel" id="panel-history">
+      <div class="search-wrap">
+        <input type="text" class="search-input" id="search" placeholder="Search... Ctrl+1~9 copy, &#8593;&#8595; navigate" autofocus>
+      </div>
+      <div class="actions">
+        <span class="item-count" id="item-count"></span>
+        <button class="btn-text" id="btn-clear">Clear all</button>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="empty" id="empty">
+        <div class="empty-icon">&#9744;</div>
+        <div class="empty-text">Nothing here yet</div>
+        <div class="empty-sub">Ctrl+C anywhere, or drag &amp; drop files</div>
+      </div>
+      <!-- Selection action bar -->
+      <div class="sel-bar" id="sel-bar">
+        <span class="sel-count" id="sel-count">0 selected</span>
+        <button class="btn-text" id="btn-sel-del">Delete</button>
+        <button class="btn-text" id="btn-sel-fav">Favorite</button>
+        <button class="btn-text" id="btn-sel-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Todos panel -->
+    <div class="panel hidden" id="panel-todos">
+      <div class="todo-input-wrap">
+        <input type="text" class="todo-input" id="todo-input" placeholder="Add a task...">
+        <input type="datetime-local" class="todo-deadline" id="todo-deadline" title="Deadline">
+        <button class="todo-add-btn" id="todo-add">+</button>
+      </div>
+      <div class="actions">
+        <span class="item-count" id="todo-count"></span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="sort-btn" id="btn-sort-todo" title="Toggle sort order">Sort: Deadline</button>
+          <button class="btn-text" id="btn-clear-done">Clear done</button>
+        </div>
+      </div>
+      <div class="list" id="todo-list"></div>
+      <div class="empty" id="todo-empty">
+        <div class="empty-icon">&#9745;</div>
+        <div class="empty-text">No tasks</div>
+        <div class="empty-sub">Add a task above. Set a deadline with the calendar icon.</div>
+      </div>
+    </div>
+
+    <!-- LAN bar -->
+    <div class="lan-bar" id="lan-bar">
+      <span class="lan-dot" id="lan-dot"></span>
+      <span class="lan-text" id="lan-text">Sync: starting...</span>
+    </div>
+
+    <!-- Resize grip -->
+    <div class="resize-grip"></div>
+  </div>
+
+  <!-- Drop overlay -->
+  <div class="drop-overlay" id="drop-overlay"><div class="drop-hint">Drop to save</div></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"><span id="toast-msg">Copied</span><button class="toast-undo" id="toast-undo">Undo</button></div>
+
+  <!-- Image preview modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal-content">
+      <button class="modal-close" id="modal-close">&times;</button>
+      <img id="modal-img" src="" alt="Preview">
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

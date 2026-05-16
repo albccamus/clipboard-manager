@@ -1,0 +1,60 @@
+{
+  "name": "clipboard-manager",
+  "version": "1.0.0",
+  "description": "Minimalist clipboard manager — black, white, gray.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "clipboard-manager",
+    "productName": "Clipboard",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "store.js",
+      "renderer/**/*",
+      "icon.png",
+      "icon.ico",
+      "node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "icon.ico",
+      "forceCodeSigning": false,
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Clipboard Manager"
+    },
+    "portable": {
+      "artifactName": "Clipboard-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.8.1"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.17",
+    "ws": "^8.20.1"
+  }
+}
